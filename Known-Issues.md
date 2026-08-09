@@ -47,3 +47,5 @@ In `FrostyModManager/Windows/MainWindow.xaml.cs`, `launchButton_Click()`:
 ```
 
 That is the whole fix, it is safe for all profile. We recommend you read on to understand it, rather than just copy and leave.
+
+To be continued.
