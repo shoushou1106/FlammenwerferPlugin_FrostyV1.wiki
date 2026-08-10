@@ -445,7 +445,7 @@ But encrypted games must pass a vaild key, otherwise `LoadInitfs()` cannot load 
 
 #### 3. The Survivor - Why only Flammenwerfer and FsLocalization Loader are the unlucky ones?
 
-Across the whole Frosty repo, only three custom action handlers read an EBX asset while applying mods, and two of them ship inside `TestPlugin` which is a example template. Every other handler only works with RES or CHUNK data, which does not call EBX reader or writer.
+Across the whole Frosty repo, only three custom action handlers read an EBX asset while applying mods, and two of them ship inside `TestPlugin` which is a example template. The only one left is FsLocalization Loader. Every other handler only works with RES or CHUNK data, which does not call EBX reader or writer.
 
 #### 4. The Exception - Why only 1.0.7 affected
 
