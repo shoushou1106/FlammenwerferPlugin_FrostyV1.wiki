@@ -34,14 +34,34 @@ System.IO.InvalidDataException: Not valid REFL chunk.
 The bug exists in the vanilla codebase, so every fork inherits it. In [`FrostyModManager/Windows/MainWindow.xaml.cs`](https://github.com/CadeEvs/FrostyToolsuite/blob/1.0.7/FrostyModManager/Windows/MainWindow.xaml.cs) -> [`launchButton_Click()`](https://github.com/CadeEvs/FrostyToolsuite/blob/1.0.7/FrostyModManager/Windows/MainWindow.xaml.cs#L606):
 
 ```diff
-// https://github.com/CadeEvs/FrostyToolsuite/blob/1.0.7/FrostyModManager/Windows/MainWindow.xaml.cs#L611-L614
-- Frosty.Core.App.FileSystemManager = new FileSystemManager(Config.Get<string>("GamePath", "", ConfigScope.Game));
-- foreach (FileSystemSource source in ProfilesLibrary.Sources)
--     Frosty.Core.App.FileSystemManager.AddSource(source.Path, source.SubDirs);
-- Frosty.Core.App.FileSystemManager.Initialize();
+// https://github.com/CadeEvs/FrostyToolsuite/blob/1.0.7/FrostyModManager/Windows/MainWindow.xaml.cs
+
+ public partial class MainWindow : FrostyWindow
+ {
+     // L283, your version may not have this
+-    private FileSystemManager fs;
++    private FileSystemManager fs => Frosty.Core.App.FileSystemManager;
+
+     private void FrostyWindow_FrostyLoaded(object sender, EventArgs e)
+     {
+         // L323-L327, your version may not have this
+-        fs = new FileSystemManager (gamePath);
+-        foreach (FileSystemSource source in ProfilesLibrary.Sources)
+-            fs.AddSource(source.Path, source.SubDirs);
+-        fs.Initialize();
+     }
+
+     private void launchButton_Click(object sender, RoutedEventArgs e)
+     {
+-        Frosty.Core.App.FileSystemManager = new FileSystemManager(Config.Get<string>("GamePath", "", ConfigScope.Game));
+-        foreach (FileSystemSource source in ProfilesLibrary.Sources)
+-            Frosty.Core.App.FileSystemManager.AddSource(source.Path, source.SubDirs);
+-        Frosty.Core.App.FileSystemManager.Initialize();
+     }
+}
 ```
 
-Yes, delete. That is the whole fix, it is safe for all profile. Its recommend to read on and understand it, rather than just copy and leave.
+That's it, it is safe for all profile. Its recommend to read on and understand it, rather than just copy and leave.
 
 ## Deep Dive
 
