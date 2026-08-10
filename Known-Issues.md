@@ -29,13 +29,9 @@ System.IO.InvalidDataException: Not valid REFL chunk.
 - Check if your fork have an update. They might have already noticed this and picked up the missing key!
 - Contact your fork's maintainer to fix it, make sure to include link of this page: `https://github.com/shoushou1106/FrostyFlammenwerferPlugin/wiki/Known-Issues#ERR001`
 
-## Fixing Guide & Deep Dive
+## Fix
 
-This is written for developers. The bug exists in the vanilla codebase, so every fork inherits it.
-
-### Fix
-
-In `FrostyModManager/Windows/MainWindow.xaml.cs`, `launchButton_Click()`:
+The bug exists in the vanilla codebase, so every fork inherits it. In [`FrostyModManager/Windows/MainWindow.xaml.cs`](https://github.com/CadeEvs/FrostyToolsuite/blob/1.0.7/FrostyModManager/Windows/MainWindow.xaml.cs) -> [`launchButton_Click()`](https://github.com/CadeEvs/FrostyToolsuite/blob/1.0.7/FrostyModManager/Windows/MainWindow.xaml.cs#L606):
 
 ```diff
 // https://github.com/CadeEvs/FrostyToolsuite/blob/1.0.7/FrostyModManager/Windows/MainWindow.xaml.cs#L611-L614
@@ -48,4 +44,74 @@ In `FrostyModManager/Windows/MainWindow.xaml.cs`, `launchButton_Click()`:
 
 That is the whole fix, it is safe for all profile. We recommend you read on to understand it, rather than just copy and leave.
 
-To be continued.
+## Deep Dive
+
+### 1. The Root - How Frosty read EBX
+
+Newer Frostbite games (use `EbxReaderV2` and `EbxReaderRiff`) do not store type information inside each EBX file. They keep one shared table `SharedTypeDescriptors.ebx`, and the EBX files reference it. Frosty loads that table from [`FileSystemManager.memoryFs`](https://github.com/CadeEvs/FrostyToolsuite/blob/1.0.7/FrostySdk/Managers/FileSystemManager.cs#L106) built during startup. Mod Manager will also rebuild on every game launch.
+
+| `EbxVersion` | Reader | Use shared table |
+|---|---|---|
+| Even, except 6 | `EbxReader` | No |
+| Odd | `EbxReaderV2` | Yes |
+| 6 | `EbxReaderRiff` | Yes |
+
+This issue has existed since the first commit, which was when Frosty became open source. But all supported games in 1.0.6 use `EbxReader`, the games using `EbxReaderV2` were all set to read-only. And `EbxReaderRiff` is introduced in 1.0.7.
+
+### 2. The Key - How Frosty decrypt EBX
+
+The memoryFs comes from the game's `initfs`. [`FileSystemManager`](https://github.com/CadeEvs/FrostyToolsuite/blob/1.0.7/FrostySdk/Managers/FileSystemManager.cs) populates it in [`Initialize()`](https://github.com/CadeEvs/FrostyToolsuite/blob/79b9bb61a46170bdae2ed571a1e765d17c684273/FrostySdk/Managers/FileSystemManager.cs#L120) -> [`LoadInitfs()`](https://github.com/CadeEvs/FrostyToolsuite/blob/79b9bb61a46170bdae2ed571a1e765d17c684273/FrostySdk/Managers/FileSystemManager.cs#L284)
+
+```csharp
+// https://github.com/CadeEvs/FrostyToolsuite/blob/1.0.7/FrostySdk/Managers/FileSystemManager.cs#L120-L124
+public void Initialize(byte[] key = null)
+{
+    ProcessLayouts();
+    LoadInitfs(key); // Here
+}
+
+// https://github.com/CadeEvs/FrostyToolsuite/blob/1.0.7/FrostySdk/Managers/FileSystemManager.cs#L284-L351
+private void LoadInitfs(byte[] key, bool patched = true)
+{
+    // Locate the initfs file ...
+    
+    using (DbReader reader)
+    {
+        DbObject initfs = reader.ReadDbObject(); // Read initfs file as DbObject
+        
+        // For games require a key e.g. NFS Heat, FIFA, Anthem
+        if (ProfilesLibrary.IsLoaded(/* Known encrypted games */))
+        {
+            byte[] buffer = initfs.GetValue<byte[]>("encrypted");
+            if (buffer != null)
+            {
+                if (key == null)
+                    return; // Return without actually loading anything, causing memoryFs being empty.
+                
+                // Decrypt the initfs and load it into memoryFs ...
+            }
+        }
+
+        // For games doesn't require a key e.g. DAI, SWBF2, PvZGW2
+        if (initfs != null)
+        {
+            // Read unencrypted initfs and load it into memoryFs ...
+        }
+    }
+    if (memoryFs.ContainsKey("__fsinternal__"))
+    {
+        // Read nested initfs(fsinternal) as DbObject
+
+        if (obj.GetValue<bool>("inheritContent"))
+            LoadInitfs(key, patched: false); // Pass the key and recursive reading nested initfs
+        }
+    }
+}
+```
+
+For unencrypted games, `LoadInitfs()` load `initfs` into `memoryFs` whatever the key is. So unencrypted games can and will indeed pass a null key in. But encrypted games must pass a vaild key, otherwise `LoadInitfs()` cannot load anything and return with a empty `memoryFs`, then `SharedTypeDescriptors.ebx` is unavailable to every reader that asks for it.
+
+The Editor builds its `FileSystemManager` once at startup, with the key, and keeps it for the session. Mod Manager does it too, but it discards its `FileSystemManager` and constructs a new one each time the user presses Launch, **without the key**. Which is what we fixed in [#ERR001#Fix](#Fix). This is why the mod Actions page works great, but crash on launch.
+
+To be continued
+
