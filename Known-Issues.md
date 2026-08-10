@@ -1,24 +1,24 @@
 # Index
 
-* [`ERR001`](#ERR001) - Mod Manager reinitializes file system without the encryption key while applying mods.
+* [`ERR001`](#ERR001) - Mod Manager reinitializes the file system without the encryption key while applying mods.
 
 ***
 
 # `ERR001`
 
-Mod Manager reinitializes file system without the encryption key while applying mods.
+Mod Manager reinitializes the file system without the encryption key while applying mods.
 
 **Applies to**: Frosty Mod Manager 1.0.7 and its forks
 
-**Vary with**: Loaded game
+**Varies by**: Loaded game
 
-The Mod Manager you are using has a tiny oversight in its code. When launching game, it rebuilds the file system but *Oops*, manager completely forgets to bring the key. Because the key was left behind, Flammenwerfer cannot read the game files, so the magic fails. 
+The Mod Manager you are using has a tiny oversight in its code. When launching the game, it rebuilds the file system, but *Oops*, the manager completely forgets to bring the key. Because the key was left behind, Flammenwerfer cannot read the game files, so the magic fails. 
 
-The defect is in Frosty codebase and affects vanilla as well as every fork derived from it. A mod author cannot work around it, and neither can Flammenwerfer Plugin. Games that encounter this issue are all marked as read-only in versions other than 1.0.7, so 1.0.6 family will not encounter this issue.
+The defect is in the Frosty codebase and affects vanilla as well as every fork derived from it. A mod author cannot work around it, and neither can Flammenwerfer Plugin. Games that encounter this issue are all marked as read-only in versions other than 1.0.7, so the 1.0.6 family will not encounter this issue.
 
 ## Symptoms
 
-Issue exists on both FsLocalizationPlugin and Flammenwerfer Plugin. Applying a mod that edit localized strings crash, and the log contains an error:
+The issue exists in both FsLocalizationPlugin and Flammenwerfer Plugin. Applying a mod that edits localized strings crashes, and the log contains an error:
 
 ```
 System.IO.InvalidDataException: Not valid REFL chunk.
@@ -26,8 +26,8 @@ System.IO.InvalidDataException: Not valid REFL chunk.
 ```
 
 ## Try
-- Check if your fork have an update. They might have already noticed this and picked up the missing key!
-- Contact your fork's maintainer to fix it, make sure to include link of this page: `https://github.com/shoushou1106/FrostyFlammenwerferPlugin/wiki/Known-Issues#ERR001`
+- Check if your fork has an update. They might have already noticed this and picked up the forgotten key!
+- Contact your fork's maintainer to fix it, make sure to include a link to this page: `https://github.com/shoushou1106/FrostyFlammenwerferPlugin/wiki/Known-Issues#ERR001`
 
 ## Fix
 
@@ -65,17 +65,17 @@ The bug exists in the vanilla codebase, so every fork inherits it. In [`FrostyMo
 }
 ```
 
-That's it, it is safe for all profile. Its recommend to read on and understand it, rather than just copy and leave.
+That's it. This fix is safe for all profiles. It is highly recommended to read on and understand the root cause rather than just copying and leave.
 
 ## Deep Dive
 
-This bug has existed since the first version of Frosty Mod Manager, and was become bigger during evolution from 1.0.5.9 to 1.0.6. To continue tracing, earlier versions are inspected here.
+This bug has existed since the first version of Frosty Mod Manager, and became a larger issue during the evolution from 1.0.5.9 to 1.0.6. To continue tracing, earlier versions are inspected here.
 
-### 1. All The Way Back
+### 1. All the way back
 
-#### [1.0.3alpha4](https://github.com/GalaxyEham/FrostyToolSuite/releases/tag/v1.0.3alpha) (Earliest I can found)
+#### [1.0.3alpha4](https://github.com/GalaxyEham/FrostyToolSuite/releases/tag/v1.0.3alpha) (Earliest I could find)
 
-From this version, Editor already use a unified `App.FileSystem`, loaded in `SplashWindow`. This version does not have `PrelaunchWindow`.
+From this version, the Editor already uses a unified `App.FileSystem`, loaded in `SplashWindow`. This version does not have `PrelaunchWindow`.
 
 ```csharp
 // Decompiled FrostyEditor.Windows.SplashWindow
@@ -150,11 +150,11 @@ public class MainWindow : FrostyWindow, IComponentConnector, IStyleConnector
 }
 ```
 
-As the code above, the Mod Manager only creates a temporary `FileSystem` every time user click Launch button. Which make sense at that point. But it does not use a key starting that point.
+As the code above, the Mod Manager only creates a temporary `FileSystem` every time user click Launch button. Which made sense at the time. However, it doesn't using a key starting from that point forward.
 
 #### [1.0.4.4](https://github.com/GalaxyEham/FrostyToolSuite/releases/tag/v1.0.4.4)
 
-This version is completely obfuscated and becomes unreadable. But from the changelog, the `KeyManager` is likely added in this version to support FIFA 19.
+This version is completely obfuscated and unreadable. But from the changelog, the `KeyManager` is likely added in this version to support FIFA 19.
 
 #### [1.0.4.5](https://github.com/GalaxyEham/FrostyToolSuite/releases/tag/v1.0.4.5)
 
@@ -231,7 +231,7 @@ As the code above, the Mod Manager keeps the "temporary `FileSystem` every time 
 
 This is the first commit where Frosty first being open sourced. It is the work in progress of 1.0.6 (Alpha 5). And here is where the curse began.
 
-It introduce the new, unified `PrelaunchWindow2` for both Editor and Mod Manager, that also brings `SplashWindow` into Mod Manager, which looked good. But it actually broke the Mod Manager's `FileSystem` structure, yet no one noticed.
+It introduces the new, unified `PrelaunchWindow2` for both Editor and Mod Manager, which also brings `SplashWindow` into Mod Manager, and it looked good. But it actually broke the Mod Manager's `FileSystem` structure, yet no one noticed.
 
 ```csharp
 // https://github.com/CadeEvs/FrostyToolsuite/blob/c9da4d26ae741a3a02ac7732ccd75f308b256ded/FrostyModManager/Windows/SplashWindow.xaml.cs
@@ -303,7 +303,7 @@ I can't believe people wrote this without AI. WHAT THE FFFF???
 
 - Mod Manager still have it's PRIVATE `fs`, and used for verify mods and mod actions.
 
-- In Mod Manager, No code actually uses UNIFIED `App.FileSystem`.
+- In Mod Manager, no code actually uses UNIFIED `App.FileSystem`.
 
 - When Launch button clicked:
 
@@ -311,13 +311,9 @@ I can't believe people wrote this without AI. WHAT THE FFFF???
 
    - Use PRIVATE `fs` to apply mods.
 
-<img width="245" height="352.75" alt="The last page of manga 'Orb: On the Movements of the Earth'" src="https://github.com/user-attachments/assets/1645267c-541a-4206-a6ce-9959a51a1e93" />
+\**slumped to the ground*\*
 
-> From:『チ。-地球の運動について-』
-> 
-> Author: 魚豊
-
-This bug is never fixed in 1.0.6.x family. All version inherits it. Except 1.0.7.
+This bug was never fixed in the 1.0.6.x family. All versions inherit it. Except...
 
 #### [1.0.7](https://github.com/CadeEvs/FrostyToolsuite/tree/1.0.7)
 
@@ -355,7 +351,7 @@ public partial class MainWindow : FrostyWindow
 }
 ```
 
-As the code above, it almost fixed, but not. BROOOOOOO
+As the code above, it almost fixed, but not.
 
 - The UNIFIED `App.FileSystem` is initialized correctly by SplashWindow.
 
@@ -379,7 +375,7 @@ That's the whole trip. If you are confused, check this:
 | On `MainWindow` Loaded | Do nothing | Do nothing | Initialize PRIVATE fs (With**out** Key) | Initialize PRIVATE fs (With**out** Key) | Bound PRIVATE fs to UNIFIED fs |
 | Launch Button Clicked | Use UNIFIED fs to apply mods | Create TEMP fs to apply mods (With**out** Key) | Create TEMP fs to apply mods (With**out** Key) | Overwrite UNIFIED fs (With**out** Key) + Use PRIVATE fs to apply mods | Overwrite UNIFIED fs (With**out** Key), and apply mods with it |
 
-### 2. Why it's hidden for so long?
+### 2. What did it caused?
 
 #### 1. The Base - How Frosty read EBX
 
@@ -413,7 +409,7 @@ private void LoadInitfs(byte[] key, bool patched = true)
     {
         DbObject initfs = reader.ReadDbObject(); // Read initfs file as DbObject
         
-        // For games require a key e.g. NFS Heat, FIFA, Anthem
+        // For games that require a key e.g. NFS Heat, FIFA, Anthem
         if (ProfilesLibrary.IsLoaded(/* Known encrypted games */))
         {
             byte[] buffer = initfs.GetValue<byte[]>("encrypted");
@@ -426,7 +422,7 @@ private void LoadInitfs(byte[] key, bool patched = true)
             }
         }
 
-        // For games doesn't require a key e.g. DAI, SWBF2, PvZGW2
+        // For games that do not require a key e.g. DAI, SWBF2, PvZGW2
         if (initfs != null)
         {
             // Read unencrypted initfs and load it into memoryFs ...
@@ -443,15 +439,17 @@ private void LoadInitfs(byte[] key, bool patched = true)
 }
 ```
 
-For unencrypted games, `LoadInitfs()` load `initfs` into `memoryFs` whatever the key is. So unencrypted games can and will indeed pass a null key in. But encrypted games must pass a vaild key, otherwise `LoadInitfs()` cannot load anything and return with a empty `memoryFs`, then `SharedTypeDescriptors.ebx` is unavailable to every reader that asks for it.
+For unencrypted games, `LoadInitfs()` load `initfs` into `memoryFs` whatever the key is. So unencrypted games can and will indeed pass a null key in.
+
+But encrypted games must pass a vaild key, otherwise `LoadInitfs()` cannot load anything and and returns with an empty `memoryFs`, then `SharedTypeDescriptors.ebx` is unavailable to every reader that asks for it.
 
 #### 3. The Survivor - Why only Flammenwerfer and FsLocalization Loader are the unlucky ones?
 
-Across the whole Frosty repo, only three custom action handlers read an EBX asset while applying mod, and two of them ship inside `TestPlugin` which is a example template. Every other handler only works with RES or CHUNK data, which does not call EBX reader or writer.
+Across the whole Frosty repo, only three custom action handlers read an EBX asset while applying mods, and two of them ship inside `TestPlugin` which is a example template. Every other handler only works with RES or CHUNK data, which does not call EBX reader or writer.
 
 #### 4. The Exception - Why only 1.0.7 affected
 
-This issue has existed since the first commit, which was when Frosty became open source. Frosty 1.0.6 family contains the same bug and the same shared table logic. But it avoids by simply set all `EbxReaderV2` games into read only. `EbxReader` games survive because it never reads shared table. Let's pull back the table:
+This issue has existed since the first commit, which was when Frosty became open source. Frosty 1.0.6 family contains the same bug and the same shared table logic. But it avoids this by simply setting all `EbxReaderV2` games to read-only. `EbxReader` games survive because it never reads shared table. Let's pull back the table:
 
 | `EbxVersion` | Reader | Use shared table |
 |---|---|---|
@@ -462,7 +460,7 @@ This issue has existed since the first commit, which was when Frosty became open
 
 And more real data:
 
-| Game | Read Only | Requires Key | Use FsLoc Format | `EbxVersion` | Reader | Added in |
+| Game | Read-Only | Requires Key | Use FsLoc Format | `EbxVersion` | Reader | Added in |
 |---|---|---|---|---|---|---|
 | Dragon Age: Inquisition | No | No | No | 2 | `EbxReader` | 1.0.3alpha |
 | FIFA 17 | No | No | No | 2 | `EbxReader` | 1.0.3alpha |
@@ -478,4 +476,6 @@ And more real data:
 | Dragon Age: The Veilguard | Yes | Yes | No | 6 | `EbxReaderRiff` | 1.0.7 (Unofficial Only) |
 | Need for Speed Unbound | Yes | Yes | Yes | 6 | `EbxReaderRiff` | 1.0.7 |
 
-In 1.0.6 family, the only exception is FIFA 20, which don't use FsLoc format, so the issue never happens. `EbxReaderRiff` is introduced in 1.0.7, only 1.0.7 and its forks attempts to mod other games using `EbxReaderV2` and `EbxReaderRiff`, and expose the bug.
+In 1.0.6 family, the only exception is FIFA 20, which doesn't use the FsLoc format, so the issue never happens.
+
+`EbxReaderRiff` is introduced in 1.0.7, only 1.0.7 and its forks attempts to mod other games using `EbxReaderV2` and `EbxReaderRiff`, and expose the bug.
