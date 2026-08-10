@@ -114,11 +114,11 @@ The Editor builds its `FileSystemManager` once at startup, with the key, and kee
 
 ### 3. The Survivor - Why Flammenwerfer and FsLocalization Loader are the only unlucky ones?
 
-Across the whole Frosty repo, only three custom action handlers read an EBX asset while applying mod, and two of them ship inside `TestPlugin` which is a example. Every other handler only works with res or chunk data, which does not call the EBX reader.
+Across the whole Frosty repo, only three custom action handlers read an EBX asset while applying mod, and two of them ship inside `TestPlugin` which is a example. Every other handler only works with RES or CHUNK data, which does not call EBX reader or writer.
 
 ### 4. The Exception - Why only 1.0.7 affected
 
-This issue has existed since the first commit, which was when Frosty became open source. Frosty 1.0.6.x family contains the same bug and the same shared table logic. But it avoids by simply set all `EbxReaderV2` games into read only. `EbxReader` games survive because it never reads shared table. Let's pull back the table:
+This issue has existed since the first commit, which was when Frosty became open source. Frosty 1.0.6 family contains the same bug and the same shared table logic. But it avoids by simply set all `EbxReaderV2` games into read only. `EbxReader` games survive because it never reads shared table. Let's pull back the table:
 
 | `EbxVersion` | Reader | Use shared table |
 |---|---|---|
@@ -145,4 +145,4 @@ And more real data:
 | Dragon Age: The Veilguard | Yes | Yes | No | 6 | `EbxReaderRiff` | 1.0.7 (Unofficial Only) |
 | Need for Speed Unbound | Yes | Yes | Yes | 6 | `EbxReaderRiff` | 1.0.7 |
 
-In 1.0.6 family, all `EbxReaderV2` is set to read only. The only exception is FIFA 20, which don't use FsLoc format, so the issue never happens. `EbxReaderRiff` is introduced in 1.0.7, and only 1.0.7 and its forks attempts to mod other games using `EbxReaderV2` and `EbxReaderRiff`, which expose the bug.
+In 1.0.6 family, the only exception is FIFA 20, which don't use FsLoc format, so the issue never happens. `EbxReaderRiff` is introduced in 1.0.7, and only 1.0.7 and its forks attempts to mod other games using `EbxReaderV2` and `EbxReaderRiff`, which expose the bug.
