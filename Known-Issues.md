@@ -34,7 +34,10 @@ System.IO.InvalidDataException: Not valid REFL chunk.
 The bug exists in the vanilla codebase, so every fork inherits it. In [`FrostyModManager/Windows/MainWindow.xaml.cs`](https://github.com/CadeEvs/FrostyToolsuite/blob/1.0.7/FrostyModManager/Windows/MainWindow.xaml.cs) -> [`launchButton_Click()`](https://github.com/CadeEvs/FrostyToolsuite/blob/1.0.7/FrostyModManager/Windows/MainWindow.xaml.cs#L606):
 
 ```diff
+// https://github.com/CadeEvs/FrostyToolsuite/blob/1.0.6.4/FrostyModManager/Windows/MainWindow.xaml.cs
 // https://github.com/CadeEvs/FrostyToolsuite/blob/1.0.7/FrostyModManager/Windows/MainWindow.xaml.cs
+// FrostyModManager/Windows/MainWindow.xaml.cs
+// This fix applies to 1.0.6 ~ 1.0.7
 
  public partial class MainWindow : FrostyWindow
  {
@@ -53,6 +56,7 @@ The bug exists in the vanilla codebase, so every fork inherits it. In [`FrostyMo
 
      private void launchButton_Click(object sender, RoutedEventArgs e)
      {
+         // L611-L614
 -        Frosty.Core.App.FileSystemManager = new FileSystemManager(Config.Get<string>("GamePath", "", ConfigScope.Game));
 -        foreach (FileSystemSource source in ProfilesLibrary.Sources)
 -            Frosty.Core.App.FileSystemManager.AddSource(source.Path, source.SubDirs);
