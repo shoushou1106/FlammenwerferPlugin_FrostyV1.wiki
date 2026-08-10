@@ -55,7 +55,7 @@ Newer Frostbite games (use `EbxReaderV2` and `EbxReaderRiff`) do not store type 
 | Even, except 6 | `EbxReader` | No |
 | Odd | `EbxReaderV2` | Yes |
 | 6 | `EbxReaderRiff` | Yes |
-> Visualized from [CreateReader()](https://github.com/CadeEvs/FrostyToolsuite/blob/1.0.7/FrostySdk/IO/EbxReader.cs#L567-L570)
+> Visualized from 1.0.7 [CreateReader()](https://github.com/CadeEvs/FrostyToolsuite/blob/1.0.7/FrostySdk/IO/EbxReader.cs#L567-L570)
 
 ### 2. The Key - How Frosty decrypt EBX
 
@@ -112,9 +112,9 @@ For unencrypted games, `LoadInitfs()` load `initfs` into `memoryFs` whatever the
 
 The Editor builds its `FileSystemManager` once at startup, with the key, and keeps it for the session. Mod Manager does it too, but it discards its `FileSystemManager` and constructs a new one each time the user presses Launch, **without the key**. Which is what we fixed in [#ERR001 #Fix](#Fix). This is also why the mod actions works great, but crash on launch.
 
-### 3. The Survivor - Why Flammenwerfer and FsLocalization Loader are the only unlucky ones?
+### 3. The Survivor - Why only Flammenwerfer and FsLocalization Loader are the unlucky ones?
 
-Across the whole Frosty repo, only three custom action handlers read an EBX asset while applying mod, and two of them ship inside `TestPlugin` which is a example. Every other handler only works with RES or CHUNK data, which does not call EBX reader or writer.
+Across the whole Frosty repo, only three custom action handlers read an EBX asset while applying mod, and two of them ship inside `TestPlugin` which is a example template. Every other handler only works with RES or CHUNK data, which does not call EBX reader or writer.
 
 ### 4. The Exception - Why only 1.0.7 affected
 
@@ -145,4 +145,8 @@ And more real data:
 | Dragon Age: The Veilguard | Yes | Yes | No | 6 | `EbxReaderRiff` | 1.0.7 (Unofficial Only) |
 | Need for Speed Unbound | Yes | Yes | Yes | 6 | `EbxReaderRiff` | 1.0.7 |
 
-In 1.0.6 family, the only exception is FIFA 20, which don't use FsLoc format, so the issue never happens. `EbxReaderRiff` is introduced in 1.0.7, and only 1.0.7 and its forks attempts to mod other games using `EbxReaderV2` and `EbxReaderRiff`, which expose the bug.
+In 1.0.6 family, the only exception is FIFA 20, which don't use FsLoc format, so the issue never happens. `EbxReaderRiff` is introduced in 1.0.7, only 1.0.7 and its forks attempts to mod other games using `EbxReaderV2` and `EbxReaderRiff`, and expose the bug.
+
+### 5. The History - Where did it started
+
+The keyless call in [`launchButton_Click()`](https://github.com/CadeEvs/FrostyToolsuite/blob/c9da4d26ae741a3a02ac7732ccd75f308b256ded/FrostyModManager/Windows/MainWindow.xaml.cs#L533) is older than the public repository. It appears in the first open source commit, [`c9da4d2`](https://github.com/CadeEvs/FrostyToolsuite/commit/c9da4d26ae741a3a02ac7732ccd75f308b256ded) of 02.21.2022, which is the unfinished work in progress of 1.0.6 (Alpha 5). To continue tracing, earlier versions are inspected here.
