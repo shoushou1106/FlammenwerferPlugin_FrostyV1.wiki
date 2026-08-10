@@ -44,8 +44,6 @@ The bug exists in the vanilla codebase, so every fork inherits it. In [`FrostyMo
 
 That is the whole fix, it is safe for all profile. We recommend you read on to understand it, rather than just copy and leave.
 
-TODO: Verify does it actually safe for all profile.
-
 ## Deep Dive
 
 ### 1. The Root - How Frosty read EBX
@@ -57,8 +55,7 @@ Newer Frostbite games (use `EbxReaderV2` and `EbxReaderRiff`) do not store type 
 | Even, except 6 | `EbxReader` | No |
 | Odd | `EbxReaderV2` | Yes |
 | 6 | `EbxReaderRiff` | Yes |
-
-This issue has existed since the first commit, which was when Frosty became open source. But all supported games in 1.0.6 use `EbxReader`, the games using `EbxReaderV2` were all set to read-only. And `EbxReaderRiff` is introduced in 1.0.7.
+> Visualized from [CreateReader()](https://github.com/CadeEvs/FrostyToolsuite/blob/1.0.7/FrostySdk/IO/EbxReader.cs#L567-L570)
 
 ### 2. The Key - How Frosty decrypt EBX
 
@@ -113,7 +110,38 @@ private void LoadInitfs(byte[] key, bool patched = true)
 
 For unencrypted games, `LoadInitfs()` load `initfs` into `memoryFs` whatever the key is. So unencrypted games can and will indeed pass a null key in. But encrypted games must pass a vaild key, otherwise `LoadInitfs()` cannot load anything and return with a empty `memoryFs`, then `SharedTypeDescriptors.ebx` is unavailable to every reader that asks for it.
 
-The Editor builds its `FileSystemManager` once at startup, with the key, and keeps it for the session. Mod Manager does it too, but it discards its `FileSystemManager` and constructs a new one each time the user presses Launch, **without the key**. Which is what we fixed in [#ERR001#Fix](#Fix). This is why the mod Actions page works great, but crash on launch.
+The Editor builds its `FileSystemManager` once at startup, with the key, and keeps it for the session. Mod Manager does it too, but it discards its `FileSystemManager` and constructs a new one each time the user presses Launch, **without the key**. Which is what we fixed in [#ERR001 #Fix](#Fix). This is also why the mod actions works great, but crash on launch.
 
-To be continued
+### 3. The Survivor - Why Flammenwerfer and FsLocalization Loader are the only unlucky ones?
+
+Across the whole Frosty repo, only three custom action handlers read an EBX asset while applying mod, and two of them ship inside `TestPlugin` which is a example. Every other handler only works with res or chunk data, which does not call the EBX reader.
+
+### 4. The Exception - Why only 1.0.7 affected
+
+This issue has existed since the first commit, which was when Frosty became open source. Frosty 1.0.6.x family contains the same bug and the same shared table logic. But it avoids by simply set all `EbxReaderV2` games into read only. `EbxReader` games survive because it never reads shared table. Let's pull back the table:
+
+| `EbxVersion` | Reader | Use shared table |
+|---|---|---|
+| Even, except 6 | `EbxReader` | No |
+| Odd | `EbxReaderV2` | Yes |
+| 6 | `EbxReaderRiff` | Yes |
+> Visualized from 1.0.7 [CreateReader()](https://github.com/CadeEvs/FrostyToolsuite/blob/1.0.7/FrostySdk/IO/EbxReader.cs#L567-L570)
+
+`EbxReaderRiff` is introduced in 1.0.7, only 1.0.7 and its forks attempts to mod games using `EbxReaderV2` and `EbxReaderRiff`, which expose the bug. Let's explain use real data:
+
+| Game | Read Only | Requires Key | Use FsLoc Format | `EbxVersion` | Reader | Added in |
+|---|---|---|---|---|---|---|
+| Dragon Age: Inquisition | No | No | No | 2 | `EbxReader` | 1.0.3alpha |
+| FIFA 17 | No | No | No | 2 | `EbxReader` | 1.0.3alpha |
+| Need for Speed (16) | No | No | Yes | 2 | `EbxReader` | 1.0.3alpha |
+| Plants vs Zombies Garden Warfare 2 | No | No | Yes | 2 | `EbxReader` | 1.0.4.3 |
+| STAR WARS Battlefront II | No | No | Yes | 4 | `EbxReader` | 1.0.3alpha |
+| FIFA 18 | No | Yes | No | 4 | `EbxReader` | 1.0.3alpha4 |
+| Need for Speed Heat | No | Yes | Yes | 4 | `EbxReader` | 1.0.6 (Unknown Alpha) |
+| FIFA 20 | No | Yes | No | 5 | `EbxReaderV2` | 1.0.5.7 |
+| Anthem | Yes | Yes | No | 5 | `EbxReaderV2` | 1.0.5 |
+| Plants vs Zombies: Battle for Neighborville™ | Yes | Yes | Yes | 5 | `EbxReaderV2` | 1.0.5.8 |
+| Dead Space | Yes | Yes | No | 6 | `EbxReaderV2` | 1.0.7 |
+| Dragon Age: The Veilguard | Yes | Yes | No | 6 | `EbxReaderRiff` | 1.0.7 Forks |
+| Need for Speed Unbound | Yes | Yes | Yes | 6 | `EbxReaderRiff` | 1.0.7 |
 
