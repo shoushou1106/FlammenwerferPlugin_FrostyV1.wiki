@@ -44,6 +44,8 @@ The bug exists in the vanilla codebase, so every fork inherits it. In [`FrostyMo
 
 That is the whole fix, it is safe for all profile. We recommend you read on to understand it, rather than just copy and leave.
 
+TODO: Verify does it actually safe for all profile.
+
 ## Deep Dive
 
 ### 1. The Root - How Frosty read EBX
