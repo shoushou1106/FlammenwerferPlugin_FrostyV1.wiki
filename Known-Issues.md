@@ -142,6 +142,6 @@ This issue has existed since the first commit, which was when Frosty became open
 | Anthem | Yes | Yes | No | 5 | `EbxReaderV2` | 1.0.5 |
 | Plants vs Zombies: Battle for Neighborville™ | Yes | Yes | Yes | 5 | `EbxReaderV2` | 1.0.5.8 |
 | Dead Space | Yes | Yes | No | 6 | `EbxReaderV2` | 1.0.7 |
-| Dragon Age: The Veilguard | Yes | Yes | No | 6 | `EbxReaderRiff` | 1.0.7 Forks |
+| Dragon Age: The Veilguard | Yes | Yes | No | 6 | `EbxReaderRiff` | 1.0.7 (Unofficial Only) |
 | Need for Speed Unbound | Yes | Yes | Yes | 6 | `EbxReaderRiff` | 1.0.7 |
 
