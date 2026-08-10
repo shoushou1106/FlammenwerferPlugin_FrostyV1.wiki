@@ -35,20 +35,23 @@ The bug exists in the vanilla codebase, so every fork inherits it. In [`FrostyMo
 
 ```diff
 // https://github.com/CadeEvs/FrostyToolsuite/blob/1.0.7/FrostyModManager/Windows/MainWindow.xaml.cs#L611-L614
-  Frosty.Core.App.FileSystemManager = new FileSystemManager(Config.Get<string>("GamePath", "", ConfigScope.Game));
-  foreach (FileSystemSource source in ProfilesLibrary.Sources)
-      Frosty.Core.App.FileSystemManager.AddSource(source.Path, source.SubDirs);
+- Frosty.Core.App.FileSystemManager = new FileSystemManager(Config.Get<string>("GamePath", "", ConfigScope.Game));
+- foreach (FileSystemSource source in ProfilesLibrary.Sources)
+-     Frosty.Core.App.FileSystemManager.AddSource(source.Path, source.SubDirs);
 - Frosty.Core.App.FileSystemManager.Initialize();
-+ Frosty.Core.App.FileSystemManager.Initialize(KeyManager.Instance.GetKey("Key1"));
 ```
 
-That is the whole fix, it is safe for all profile. We recommend you read on to understand it, rather than just copy and leave.
+Yes, delete. That is the whole fix, it is safe for all profile. Its recommend to read on and understand it, rather than just copy and leave.
 
 ## Deep Dive
 
-### 1. The Root - How Frosty read EBX
 
-Newer Frostbite games (use `EbxReaderV2` and `EbxReaderRiff`) do not store type information inside each EBX file. They keep one shared table `SharedTypeDescriptors.ebx`, and the EBX files reference it. Frosty loads that table from [`FileSystemManager.memoryFs`](https://github.com/CadeEvs/FrostyToolsuite/blob/1.0.7/FrostySdk/Managers/FileSystemManager.cs#L106) built during startup. Mod Manager will also rebuild on every game launch.
+---
+THIS PART IS DEPRECATED
+
+### 1. The Base - How Frosty read EBX
+
+Newer Frostbite games (use `EbxReaderV2` and `EbxReaderRiff`) do not store type information inside each EBX file. They keep one shared table `SharedTypeDescriptors.ebx`, and the EBX files reference it. Frosty loads that table from [`FileSystemManager.memoryFs`](https://github.com/CadeEvs/FrostyToolsuite/blob/1.0.7/FrostySdk/Managers/FileSystemManager.cs#L106) built during startup by calling `FileSystemManager.Initialize()`.
 
 | `EbxVersion` | Reader | Use shared table |
 |---|---|---|
@@ -110,8 +113,6 @@ private void LoadInitfs(byte[] key, bool patched = true)
 
 For unencrypted games, `LoadInitfs()` load `initfs` into `memoryFs` whatever the key is. So unencrypted games can and will indeed pass a null key in. But encrypted games must pass a vaild key, otherwise `LoadInitfs()` cannot load anything and return with a empty `memoryFs`, then `SharedTypeDescriptors.ebx` is unavailable to every reader that asks for it.
 
-The Editor builds its `FileSystemManager` once at startup, with the key, and keeps it for the session. Mod Manager does it too, but it discards its `FileSystemManager` and constructs a new one each time the user presses Launch, **without the key**. Which is what we fixed in [#ERR001 #Fix](#Fix). This is also why the mod actions works great, but crash on launch.
-
 ### 3. The Survivor - Why only Flammenwerfer and FsLocalization Loader are the unlucky ones?
 
 Across the whole Frosty repo, only three custom action handlers read an EBX asset while applying mod, and two of them ship inside `TestPlugin` which is a example template. Every other handler only works with RES or CHUNK data, which does not call EBX reader or writer.
@@ -150,3 +151,7 @@ In 1.0.6 family, the only exception is FIFA 20, which don't use FsLoc format, so
 ### 5. The History - Where did it started
 
 The keyless call in [`launchButton_Click()`](https://github.com/CadeEvs/FrostyToolsuite/blob/c9da4d26ae741a3a02ac7732ccd75f308b256ded/FrostyModManager/Windows/MainWindow.xaml.cs#L533) is older than the public repository. It appears in the first open source commit, [`c9da4d2`](https://github.com/CadeEvs/FrostyToolsuite/commit/c9da4d26ae741a3a02ac7732ccd75f308b256ded) of 02.21.2022, which is the unfinished work in progress of 1.0.6 (Alpha 5). To continue tracing, earlier versions are inspected here.
+
+#### 1.0.3alpha4 (Earliest I can found)
+From the very start, Editor always initializes the FileSystem with correct key in the SplashWindow and keep for the entire instance.
+The Editor builds its `FileSystemManager` once at startup, **with the key**, and keeps it for the session. 
