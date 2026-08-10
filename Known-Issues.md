@@ -127,7 +127,7 @@ This issue has existed since the first commit, which was when Frosty became open
 | 6 | `EbxReaderRiff` | Yes |
 > Visualized from 1.0.7 [CreateReader()](https://github.com/CadeEvs/FrostyToolsuite/blob/1.0.7/FrostySdk/IO/EbxReader.cs#L567-L570)
 
-`EbxReaderRiff` is introduced in 1.0.7, only 1.0.7 and its forks attempts to mod games using `EbxReaderV2` and `EbxReaderRiff`, which expose the bug. Let's explain use real data:
+And more real data:
 
 | Game | Read Only | Requires Key | Use FsLoc Format | `EbxVersion` | Reader | Added in |
 |---|---|---|---|---|---|---|
@@ -145,3 +145,4 @@ This issue has existed since the first commit, which was when Frosty became open
 | Dragon Age: The Veilguard | Yes | Yes | No | 6 | `EbxReaderRiff` | 1.0.7 (Unofficial Only) |
 | Need for Speed Unbound | Yes | Yes | Yes | 6 | `EbxReaderRiff` | 1.0.7 |
 
+In 1.0.6 family, all `EbxReaderV2` is set to read only. The only exception is FIFA 20, which don't use FsLoc format, so the issue never happens. `EbxReaderRiff` is introduced in 1.0.7, and only 1.0.7 and its forks attempts to mod other games using `EbxReaderV2` and `EbxReaderRiff`, which expose the bug.
