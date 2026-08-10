@@ -1,12 +1,12 @@
 # Index
 
-* [`ERR001`](#ERR001) - Mod Manager initializes file system without the encryption key while applying mods.
+* [`ERR001`](#ERR001) - Mod Manager reinitializes file system without the encryption key while applying mods.
 
 ***
 
 # `ERR001`
 
-Mod Manager initializes file system without the encryption key while applying mods.
+Mod Manager reinitializes file system without the encryption key while applying mods.
 
 **Applies to**: Frosty Mod Manager 1.0.7 and its forks
 
@@ -37,11 +37,11 @@ The bug exists in the vanilla codebase, so every fork inherits it. In [`FrostyMo
 // https://github.com/CadeEvs/FrostyToolsuite/blob/1.0.6.4/FrostyModManager/Windows/MainWindow.xaml.cs
 // https://github.com/CadeEvs/FrostyToolsuite/blob/1.0.7/FrostyModManager/Windows/MainWindow.xaml.cs
 // FrostyModManager/Windows/MainWindow.xaml.cs
-// This fix applies to 1.0.6 ~ 1.0.7
+// Applies to 1.0.6 ~ 1.0.7
 
  public partial class MainWindow : FrostyWindow
  {
-     // L283, your version may not have this
+     // L283, your version may have done this
 -    private FileSystemManager fs;
 +    private FileSystemManager fs => Frosty.Core.App.FileSystemManager;
 
@@ -69,24 +69,332 @@ That's it, it is safe for all profile. Its recommend to read on and understand i
 
 ## Deep Dive
 
+This bug has existed since the first version of Frosty Mod Manager, and was become bigger during evolution from 1.0.5.9 to 1.0.6. To continue tracing, earlier versions are inspected here.
 
----
-THIS PART IS DEPRECATED
+### 1. All The Way Back
 
-### 1. The Base - How Frosty read EBX
+#### [1.0.3alpha4](https://github.com/GalaxyEham/FrostyToolSuite/releases/tag/v1.0.3alpha) (Earliest I can found)
+
+From this version, Editor already use a unified `App.FileSystem`, loaded in `SplashWindow`. This version does not have `PrelaunchWindow`.
+
+```csharp
+// Decompiled FrostyEditor.Windows.SplashWindow
+
+public class SplashWindow : Window, IComponentConnector
+{
+    private async void Window_Loaded(...)
+    {
+        ...
+        // Use OpenFileDialog to ask for game
+        ...
+        byte[] key = (byte[]) null;
+        // Ask or Read Key
+        // KeyManager does not exists in this version
+        ...
+        await this.LoadData(..., key);
+        ...
+    }
+
+    private async Task<int> LoadData(..., byte[] key)
+    {
+        ...
+        App.FileSystem = new FileSystem(Config.Get<string>("Init", "GamePath", ""));
+        foreach (FileSystemSource source in ProfilesLibrary.Sources)
+            App.FileSystem.AddSource(source.Path, source.SubDirs);
+        App.FileSystem.Initialize(key); // Initialize UNIFIED fs with correct key
+        ...
+    }
+}
+
+// Decompiled FrostyEditor.MainWindow
+
+public class MainWindow : FrostyWindow, IComponentConnector
+{
+    private async void launchButton_Click(object sender, RoutedEventArgs e)
+    {
+        ...
+        this.ExportMod(...);
+        ...
+        await new FrostyModExecutor().Run(App.FileSystem, ...);
+        ...
+    }
+}
+```
+
+When Launch button clicked, Editor will export current project into a mod, and apply the mod with `App.FileSystem`. This perfect logic is still in 1.0.6.3 and 1.0.7 Editor today.
+
+But Mod Manager goes another way. It does not have `SplashWindow` and `PrelaunchWindow`, directly open `MainWindow`.
+
+```csharp
+// Decompiled FrostyModManager.MainWindow
+
+public class MainWindow : FrostyWindow, IComponentConnector, IStyleConnector
+{
+    private void FrostyWindow_FrostyLoaded(object sender, EventArgs e)
+    {
+        // Use OpenFileDialog to ask for game
+        ...
+    }
+
+    private async void launchButton_Click(object sender, RoutedEventArgs e)
+    {
+        ...
+        FileSystem inFs = new FileSystem(Config.Get<string>("Application", "GamePath"));
+        foreach (FileSystemSource source in ProfilesLibrary.Sources)
+            inFs.AddSource(source.Path, source.SubDirs);
+        inFs.Initialize(); // Initialize TEMP fs without key
+        ....
+        await new FrostyModExecutor().Run(inFs, ...);
+        ...
+    }
+}
+```
+
+As the code above, the Mod Manager only creates a temporary `FileSystem` every time user click Launch button. Which make sense at that point. But it does not use a key starting that point.
+
+#### [1.0.4.4](https://github.com/GalaxyEham/FrostyToolSuite/releases/tag/v1.0.4.4)
+
+This version is completely obfuscated and becomes unreadable. But from the changelog, the `KeyManager` is likely added in this version to support FIFA 19.
+
+#### [1.0.4.5](https://github.com/GalaxyEham/FrostyToolSuite/releases/tag/v1.0.4.5)
+
+This version is obfuscated but readable. Confirmed that `KeyManager` exists in this version.
+
+#### [1.0.5](https://github.com/GalaxyEham/FrostyToolSuite/releases/tag/v1.0.5)
+
+This version is obfuscated but readable. It introduce the `PrelaunchWindow` for Editor, and `AddProfileWindow` for Mod Manager.
+
+#### [1.0.5.9](https://github.com/GalaxyEham/FrostyToolSuite/releases/tag/v1.0.5.9)
+
+This is finally a readable version.
+
+```csharp
+// Decompiled FrostyEditor.Windows.SplashWindow
+
+public class SplashWindow : Window, IComponentConnector
+{
+    private async void Window_Loaded(object sender, RoutedEventArgs e)
+    {
+        ...
+        // Introduce KeyManager to support multiple key
+        KeyManager.Instance.AddKey("Key1", key);
+        if (...)
+        {
+            // Only used for a few game, keys here not needed by FileSystem
+            ...
+            KeyManager.Instance.AddKey("Key2", key); 
+            ...
+            KeyManager.Instance.AddKey("Key3", key);
+        }
+        ...
+        await this.LoadData(..., KeyManager.Instance.GetKey("Key1"), ...);
+        ...
+    }
+}
+```
+
+This is what `KeyManager` looks like at that point. Editor still use a unified `FileSystem` with correct Key1.
+
+```csharp
+// Decompiled FrostyModManager.MainWindow
+
+public class MainWindow : FrostyWindow, IComponentConnector, IStyleConnector
+{
+    // Added a PRIVATE FileSystem to verify mods
+    private FileSystem fs;
+
+    private void FrostyWindow_FrostyLoaded(...)
+    {
+        ...
+        this.fs = new FileSystem(Config.Get<string>("Init", "GamePath", ""));
+        foreach (FileSystemSource source in ProfilesLibrary.Sources)
+            this.fs.AddSource(source.Path, source.SubDirs);
+        this.fs.Initialize(); // Initialize PRIVATE fs, without key
+        ...
+    }
+    
+    private async void launchButton_Click(...)
+    {
+        FileSystem inFs = new FileSystem(Config.Get<string>("Init", "GamePath", ""));
+        foreach (FileSystemSource source in ProfilesLibrary.Sources)
+            inFs.AddSource(source.Path, source.SubDirs);
+        inFs.Initialize(); // Initialize TEMP fs, still without key
+        ...
+        await new FrostyModExecutor().Run(inFs, ...);
+    }
+}
+```
+
+As the code above, the Mod Manager keeps the "temporary `FileSystem` every time user click Launch button" structure. But also add a private `FileSystem` to verify mods. While there is a better option to use App.FileSystem uniformly, ... it just works.
+
+#### [c9da4d2](https://github.com/CadeEvs/FrostyToolsuite/tree/c9da4d26ae741a3a02ac7732ccd75f308b256ded) (1.0.6 Alpha 4.5)
+
+This is the first commit where Frosty first being open sourced. It is the work in progress of 1.0.6 (Alpha 5). And here is where the curse began.
+
+It introduce the new, unified `PrelaunchWindow2` for both Editor and Mod Manager, that also brings `SplashWindow` into Mod Manager, which looked good. But it actually broke the Mod Manager's `FileSystem` structure, yet no one noticed.
+
+```csharp
+// https://github.com/CadeEvs/FrostyToolsuite/blob/c9da4d26ae741a3a02ac7732ccd75f308b256ded/FrostyModManager/Windows/SplashWindow.xaml.cs
+// FrostyModManager/Windows/SplashWindow.xaml.cs
+
+public partial class SplashWindow : Window
+{
+    private async void Window_Loaded(object sender, RoutedEventArgs e)
+    {
+        // This is copied from Editor, so it inherit the same correct logic we found in 1.0.5.9 Editor
+        KeyManager.Instance.AddKey("Key1", key);
+        if (...)
+        {
+            ...
+            KeyManager.Instance.AddKey("Key2", key);
+            ...
+            KeyManager.Instance.AddKey("Key3", key);
+        }
+
+        string basePath = Config.Get<string>("GamePath", "", ConfigScope.Game); // Now use "GamePath"
+        Frosty.Core.App.FileSystem = new FileSystem(basePath);
+        foreach (FileSystemSource source in ProfilesLibrary.Sources)
+            Frosty.Core.App.FileSystem.AddSource(source.Path, source.SubDirs);
+        Frosty.Core.App.FileSystem.Initialize(KeyManager.Instance.GetKey("Key1")); // Initialize UNIFIED fs with correct key
+    }
+}
+```
+
+Looks perfect right? It feels one step away. But please look:
+
+```csharp
+// https://github.com/CadeEvs/FrostyToolsuite/blob/c9da4d26ae741a3a02ac7732ccd75f308b256ded/FrostyModManager/Windows/MainWindow.xaml.cs
+// FrostyModManager/Windows/MainWindow.xaml.cs
+
+public partial class MainWindow : FrostyWindow
+{
+    // KEEPS the PRIVATE fs and still used to verify mods, AND process mod actions
+    private FileSystem fs;
+
+    private void FrostyWindow_FrostyLoaded(object sender, EventArgs e)
+    {
+        ...
+        string gamePath = Config.Get<string>("GamePath", "", ConfigScope.Game);
+        ...
+        fs = new FileSystem(gamePath);
+        foreach (FileSystemSource source in ProfilesLibrary.Sources)
+            fs.AddSource(source.Path, source.SubDirs);
+        fs.Initialize(); // Initialize PRIVATE fs, without key
+    }
+
+    private void launchButton_Click(object sender, RoutedEventArgs e)
+    {
+        ...
+        // No longer have the temp inFs
+        Frosty.Core.App.FileSystem = new FileSystem(Config.Get<string>("GamePath", "", ConfigScope.Game));
+        foreach (FileSystemSource source in ProfilesLibrary.Sources)
+            Frosty.Core.App.FileSystem.AddSource(source.Path, source.SubDirs);
+        Frosty.Core.App.FileSystem.Initialize(); // OVERWRITE the UNIFIED fs, without key
+        ...
+        modExecutor.Run(fs, ...); // Use the PRIVATE fs to apply mods.
+        ...
+    }
+}
+```
+
+I can't believe people wrote this without AI. WHAT THE FFFF???
+
+- The UNIFIED `App.FileSystem` is initialized correctly by SplashWindow.
+
+- Mod Manager still have it's PRIVATE `fs`, and used for verify mods and mod actions.
+
+- In Mod Manager, No code actually uses UNIFIED `App.FileSystem`.
+
+- When Launch button clicked:
+
+   - The UNIFIED `App.FileSystem` get overwritten, without key.
+
+   - Use PRIVATE `fs` to apply mods.
+
+<img width="245" height="352.75" alt="The last page of manga 'Orb: On the Movements of the Earth'" src="https://github.com/user-attachments/assets/1645267c-541a-4206-a6ce-9959a51a1e93" />
+
+> From:『チ。-地球の運動について-』
+> 
+> Author: 魚豊
+
+This bug is never fixed in 1.0.6.x family. All version inherits it. Except 1.0.7.
+
+#### [1.0.7](https://github.com/CadeEvs/FrostyToolsuite/tree/1.0.7)
+
+In official 1.0.7 branch, it was fixed, but not completely. See [401f747](https://github.com/CadeEvs/FrostyToolsuite/commit/401f747ae6eb3e409206fb86a957fdc5c82f2ac4#diff-1bdfd297bfa278eb390fe898f217772be11541696c30289820267a875fe8be52L283)
+
+```csharp
+// https://github.com/CadeEvs/FrostyToolsuite/blob/1.0.7/FrostyModManager/Windows/MainWindow.xaml.cs
+// FrostyModManager/Windows/MainWindow.xaml.cs
+
+public partial class MainWindow : FrostyWindow
+{
+    // Note: FileSystem is renamed into FileSystemManager in 1.0.7
+    // The PRIVATE fs is bound to UNIFIED App.FileSystemManager, so the name `fs` only acts as a nickname
+    private FileSystemManager fs => Frosty.Core.App.FileSystemManager;
+
+    private void FrostyWindow_FrostyLoaded(object sender, EventArgs e)
+    {
+        ...
+        // The initialize PRIVATE fs part has been REMOVED
+        ...
+    }
+
+    private void launchButton_Click(object sender, RoutedEventArgs e)
+    {
+        ...
+        // This part is forgotten
+        Frosty.Core.App.FileSystem = new FileSystem(Config.Get<string>("GamePath", "", ConfigScope.Game));
+        foreach (FileSystemSource source in ProfilesLibrary.Sources)
+            Frosty.Core.App.FileSystem.AddSource(source.Path, source.SubDirs);
+        Frosty.Core.App.FileSystem.Initialize(); // OVERWRITE the UNIFIED fs, without key
+        ...
+        modExecutor.Run(fs, ...); // Use the UNIFIED fs to apply mods, since `fs` act as a nickname now.
+        ...
+    }
+}
+```
+
+As the code above, it almost fixed, but not. BROOOOOOO
+
+- The UNIFIED `App.FileSystem` is initialized correctly by SplashWindow.
+
+- The PRIVATE `fs` is bound to => UNIFIED `App.FileSystem`
+
+- In Mod Manager, all code now uses `fs` => UNIFIED `App.FileSystem`.
+
+- When Launch button clicked:
+
+   - The UNIFIED `App.FileSystem` get overwritten, without key.
+
+   - Use `fs` => UNIFIED `App.FileSystem` to apply mods.
+
+#### Review
+
+That's the whole trip. If you are confused, check this:
+
+| In What | Editor (Others are Mod Manager) | 1.0.3alpha4 | 1.0.5.9 | 1.0.6 (Alpha 5) - 1.0.6.3 | 1.0.7 |
+|---|---|---|---|---|---|
+| During `SplashWindow` | Initialize UNIFIED fs (With Key) | No `SplashWindow` | No `SplashWindow` | Initialize UNIFIED fs (With Key) | Initialize UNIFIED fs (With Key) |
+| On `MainWindow` Loaded | Do nothing | Do nothing | Initialize PRIVATE fs (With**out** Key) | Initialize PRIVATE fs (With**out** Key) | Bound PRIVATE fs to UNIFIED fs |
+| Launch Button Clicked | Use UNIFIED fs to apply mods | Create TEMP fs to apply mods (With**out** Key) | Create TEMP fs to apply mods (With**out** Key) | Overwrite UNIFIED fs (With**out** Key) + Use PRIVATE fs to apply mods | Overwrite UNIFIED fs (With**out** Key), and apply mods with it |
+
+### 2. Why it's hidden for so long?
+
+#### 1. The Base - How Frosty read EBX
 
 Newer Frostbite games (use `EbxReaderV2` and `EbxReaderRiff`) do not store type information inside each EBX file. They keep one shared table `SharedTypeDescriptors.ebx`, and the EBX files reference it. Frosty loads that table from [`FileSystemManager.memoryFs`](https://github.com/CadeEvs/FrostyToolsuite/blob/1.0.7/FrostySdk/Managers/FileSystemManager.cs#L106) built during startup by calling `FileSystemManager.Initialize()`.
 
 | `EbxVersion` | Reader | Use shared table |
 |---|---|---|
-| Even, except 6 | `EbxReader` | No |
-| Odd | `EbxReaderV2` | Yes |
+| Even number, except 6 | `EbxReader` | No |
+| Odd number | `EbxReaderV2` | Yes |
 | 6 | `EbxReaderRiff` | Yes |
 > Visualized from 1.0.7 [CreateReader()](https://github.com/CadeEvs/FrostyToolsuite/blob/1.0.7/FrostySdk/IO/EbxReader.cs#L567-L570)
 
-### 2. The Key - How Frosty decrypt EBX
+#### 2. The Key - How Frosty decrypt EBX
 
-The memoryFs comes from the game's `initfs`. [`FileSystemManager`](https://github.com/CadeEvs/FrostyToolsuite/blob/1.0.7/FrostySdk/Managers/FileSystemManager.cs) populates it in [`Initialize()`](https://github.com/CadeEvs/FrostyToolsuite/blob/79b9bb61a46170bdae2ed571a1e765d17c684273/FrostySdk/Managers/FileSystemManager.cs#L120) -> [`LoadInitfs()`](https://github.com/CadeEvs/FrostyToolsuite/blob/79b9bb61a46170bdae2ed571a1e765d17c684273/FrostySdk/Managers/FileSystemManager.cs#L284)
+The memoryFs comes from the game's `initfs`. [`FileSystemManager`](https://github.com/CadeEvs/FrostyToolsuite/blob/1.0.7/FrostySdk/Managers/FileSystemManager.cs) populates it in [`Initialize()`](https://github.com/CadeEvs/FrostyToolsuite/blob/1.0.7/FrostySdk/Managers/FileSystemManager.cs#L120) -> [`LoadInitfs()`](https://github.com/CadeEvs/FrostyToolsuite/blob/1.0.7/FrostySdk/Managers/FileSystemManager.cs#L284)
 
 ```csharp
 // https://github.com/CadeEvs/FrostyToolsuite/blob/1.0.7/FrostySdk/Managers/FileSystemManager.cs#L120-L124
@@ -137,11 +445,11 @@ private void LoadInitfs(byte[] key, bool patched = true)
 
 For unencrypted games, `LoadInitfs()` load `initfs` into `memoryFs` whatever the key is. So unencrypted games can and will indeed pass a null key in. But encrypted games must pass a vaild key, otherwise `LoadInitfs()` cannot load anything and return with a empty `memoryFs`, then `SharedTypeDescriptors.ebx` is unavailable to every reader that asks for it.
 
-### 3. The Survivor - Why only Flammenwerfer and FsLocalization Loader are the unlucky ones?
+#### 3. The Survivor - Why only Flammenwerfer and FsLocalization Loader are the unlucky ones?
 
 Across the whole Frosty repo, only three custom action handlers read an EBX asset while applying mod, and two of them ship inside `TestPlugin` which is a example template. Every other handler only works with RES or CHUNK data, which does not call EBX reader or writer.
 
-### 4. The Exception - Why only 1.0.7 affected
+#### 4. The Exception - Why only 1.0.7 affected
 
 This issue has existed since the first commit, which was when Frosty became open source. Frosty 1.0.6 family contains the same bug and the same shared table logic. But it avoids by simply set all `EbxReaderV2` games into read only. `EbxReader` games survive because it never reads shared table. Let's pull back the table:
 
@@ -171,11 +479,3 @@ And more real data:
 | Need for Speed Unbound | Yes | Yes | Yes | 6 | `EbxReaderRiff` | 1.0.7 |
 
 In 1.0.6 family, the only exception is FIFA 20, which don't use FsLoc format, so the issue never happens. `EbxReaderRiff` is introduced in 1.0.7, only 1.0.7 and its forks attempts to mod other games using `EbxReaderV2` and `EbxReaderRiff`, and expose the bug.
-
-### 5. The History - Where did it started
-
-The keyless call in [`launchButton_Click()`](https://github.com/CadeEvs/FrostyToolsuite/blob/c9da4d26ae741a3a02ac7732ccd75f308b256ded/FrostyModManager/Windows/MainWindow.xaml.cs#L533) is older than the public repository. It appears in the first open source commit, [`c9da4d2`](https://github.com/CadeEvs/FrostyToolsuite/commit/c9da4d26ae741a3a02ac7732ccd75f308b256ded) of 02.21.2022, which is the unfinished work in progress of 1.0.6 (Alpha 5). To continue tracing, earlier versions are inspected here.
-
-#### 1.0.3alpha4 (Earliest I can found)
-From the very start, Editor always initializes the FileSystem with correct key in the SplashWindow and keep for the entire instance.
-The Editor builds its `FileSystemManager` once at startup, **with the key**, and keeps it for the session. 
