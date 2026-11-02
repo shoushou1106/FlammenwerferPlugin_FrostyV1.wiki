@@ -27,7 +27,7 @@ System.IO.InvalidDataException: Not valid REFL chunk.
 
 ## Try
 - Check if your fork has an update. They might have already noticed this and picked up the forgotten key!
-- Contact your fork's maintainer to fix it, make sure to include a link to this page: `https://github.com/shoushou1106/FrostyFlammenwerferPlugin/wiki/Known-Issues#ERR001`
+- Contact your fork's maintainer to fix it, make sure to include a link to this page: `https://github.com/shoushou1106/FlammenwerferPlugin_FrostyV1/wiki/Known-Issues#ERR001`
 
 ## Fix
 
