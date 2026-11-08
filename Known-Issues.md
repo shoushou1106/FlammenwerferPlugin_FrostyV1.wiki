@@ -311,7 +311,7 @@ I can't believe people wrote this without AI. WHAT THE FFFF???
 
    - Use PRIVATE `fs` to apply mods.
 
-\**slumped to the ground*\*
+\**dizzy & slumping back into my chair, feeling like just watched an atomic bomb go off*\*
 
 This bug was never fixed in the 1.0.6.x family. All versions inherit it. Except...
 
